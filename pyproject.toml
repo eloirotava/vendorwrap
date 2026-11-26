@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vendorwrap"
+version = "0.1.0"
+description = "Toolkit and kernel compatibility headers for wrapping unmodified legacy Linux vendor drivers on modern kernels"
+readme = "README.md"
+license = { text = "GPL-2.0-only" }
+requires-python = ">=3.9"
+authors = [
+  { name = "Eloi Rotava" }
+]
+keywords = ["linux-kernel", "device-drivers", "compatibility-layer", "embedded", "sdio", "wifi", "nand"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: GNU General Public License v2 (GPLv2)",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: C",
+  "Programming Language :: Python :: 3",
+  "Topic :: System :: Operating System Kernels :: Linux",
+]
+
+[project.scripts]
+vw = "vendorwrap.cli:main"
+vendorwrap = "vendorwrap.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["vendorwrap*"]

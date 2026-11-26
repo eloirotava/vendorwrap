@@ -1,0 +1,16 @@
+# Kbuild for a wrapped vendor module. Rename "mywrapper" to your module.
+# Start from the vendor's own build flags, then change only what is
+# platform-specific. Every source file sees compat/compat.h first.
+obj-m := mywrapper.o
+
+# include $(src)/vendor-flags.mak   # the vendor's flag file, if any
+ccflags-y := $(filter-out -Werror -g,$(ccflags-y))
+ccflags-y += -Wno-error -Wno-date-time
+
+ccflags-y += -I$(src) -I$(src)/include -I$(src)/compat/include
+# Uncomment for Android BSP drivers that #include <linux/wakelock.h>:
+# ccflags-y += -I$(src)/compat/include/vendorwrap/android
+ccflags-y += -include $(src)/compat/compat.h
+
+# List the vendor objects (and any .o binary blobs) here, e.g.:
+# mywrapper-y := core/main.o hwif/sdio/sdio.o compat/compat.o

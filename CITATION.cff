@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use vendorwrap, please cite it as below."
+title: "vendorwrap: running abandoned vendor Linux drivers, unmodified, on current kernels"
+authors:
+  - family-names: Rotava
+    given-names: Eloi
+    affiliation: "Universidade Federal de São Paulo (UNIFESP)"
+license: GPL-2.0-only
+repository-code: "https://github.com/eloirotava/vendorwrap"
+keywords:
+  - Linux kernel
+  - device drivers
+  - driver reuse
+  - compatibility layer
+  - SDIO
+  - Wi-Fi

@@ -1,0 +1,40 @@
+name: build-and-test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install package and run Python test suite
+        run: |
+          python -m pip install -e .
+          vw --version
+          python -m unittest discover -s tests -v
+
+      - name: Install Linux kernel headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y linux-headers-$(uname -r) build-essential kmod
+
+      - name: Build test kernel module (-Werror)
+        run: |
+          make -C tests/kmod KDIR=/lib/modules/$(uname -r)/build
+          modinfo tests/kmod/vw_test.ko
+
+      - name: Load module, verify /proc/vw_test shim, and unload
+        run: |
+          sudo modprobe mmc_core || true
+          sudo modprobe usbcore || true
+          sudo insmod tests/kmod/vw_test.ko
+          test "$(cat /proc/vw_test)" = "vendorwrap ok"
+          sudo rmmod vw_test
