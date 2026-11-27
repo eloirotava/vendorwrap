@@ -38,6 +38,19 @@ projects (`amlnf`, `ssv6051-wrapper`, `ssv6x5x-wrapper`, and
 3. **Static source & binary `.o` auditing (`vw scan`):**
    - Scans vendor `.c`/`.h`/`.mak` files for legacy APIs and stack-DMA hazards, inspects precompiled `.o`/`.a` ELF blobs in pure Python against `Module.symvers`, scaffolds wrappers with `WARN_ONCE` blob stubs (`vw init`), manages clean mechanical patch series (`vw stage` / `vw mkpatch`), and verifies via SHA-256 manifests that `vendor/` remains untouched (`vw verify`).
 
+## History
+
+`vendorwrap` consolidates a method developed on real hardware from April to
+November 2026. The case-study repositories carry that history and are
+archived on Zenodo: the SSV6051 direct port
+([doi:10.5281/zenodo.24563758](https://doi.org/10.5281/zenodo.24563758), from April 2026),
+the Amlogic NAND port
+([doi:10.5281/zenodo.24563724](https://doi.org/10.5281/zenodo.24563724), September 2026),
+the clean-room `ssv6xxx` rewrite
+([doi:10.5281/zenodo.24563728](https://doi.org/10.5281/zenodo.24563728), September 2026),
+and the wrappers in `examples/` (November 2026). This repository extracts
+the reusable parts: the headers, the template, the guide and the `vw` tool.
+
 ## Validation Status
 
 | Component | Status |
@@ -45,8 +58,8 @@ projects (`amlnf`, `ssv6051-wrapper`, `ssv6x5x-wrapper`, and
 | `sdio_compat.h` (stack DMA bounce, IRQ signalling) | validated on hardware with two wrapped Wi-Fi drivers (S905X arm64, RK3229 arm) |
 | `mm_compat.h` (`register_shrinker`, `vmf_insert_pfn` `VM_FAULT_NOPAGE`, `zap_vma_ptes`) & DT/PM/timer/user-access shims in `legacy_api.h` | validated on hardware with the wrapped ARM Mali Utgard GPU driver on RK3229 (`arm`, Linux 7.2.8) and S905X (`arm64`, Linux 6.18.38) |
 | PAN / user-pointer & multi-string DT `compatible` traps | found and fixed in the Mali-400/450 wrapper on hardware (RK3229 & S905X) |
-| `dma_compat.h`, `usb_compat.h`, `net_compat.h`, `proc_compat.h`, `mac80211_compat.h`, `android_bsp.h` | build- and load-tested in CI (`tests/kmod/vw_test.c`); not yet exercised by a wrapped driver on hardware |
-| `vw` CLI (scan, init, stage, mkpatch, verify) | unit- and integration-tested (`tests/test_vendorwrap.py`) |
+| **Experimental:** `dma_compat.h`, `usb_compat.h`, `net_compat.h`, `proc_compat.h`, `mac80211_compat.h`, `android_bsp.h` | build- and load-tested in CI (`tests/kmod/vw_test.c`); not yet exercised by a wrapped driver on hardware. Their interfaces may change once a real driver uses them. |
+| `vw` CLI (scan, init, stage, mkpatch, verify) | unit- and integration-tested (25 tests in `tests/`) |
 
 Note: `get_fs()`/`set_fs()` are compiled as no-ops, and legacy
 `vfs_read`/`vfs_write` are mapped to `kernel_read`/`kernel_write`. Code that
