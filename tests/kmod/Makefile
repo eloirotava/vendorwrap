@@ -1,13 +1,15 @@
 KDIR ?= /lib/modules/$(shell uname -r)/build
-INC  := $(abspath $(CURDIR)/../../include)
+BUILD := $(CURDIR)/build
 
-obj-m := vw_test.o
-ccflags-y := -Wall -Werror -I$(INC) -I$(INC)/vendorwrap/android
+all: modules
 
-all:
-	$(MAKE) -C $(KDIR) M=$(CURDIR) modules
+modules:
+	rm -rf $(BUILD)
+	mkdir -p $(BUILD)
+	cp vw_test.c Kbuild $(BUILD)/
+	$(MAKE) -C $(KDIR) M=$(BUILD) modules
 
 clean:
-	$(MAKE) -C $(KDIR) M=$(CURDIR) clean
+	rm -rf $(BUILD)
 
-.PHONY: all clean
+.PHONY: all modules clean

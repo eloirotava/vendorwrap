@@ -135,6 +135,70 @@ API_RULES: List[Tuple[str, str, str, Optional[str], re.Pattern[str], str]] = [
         "sched_setscheduler() unexported in Linux 5.9 (mapped to sched_setattr_nocheck)",
     ),
     (
+        "access_ok_3arg",
+        "uaccess",
+        "header",
+        "vendorwrap/legacy_api.h",
+        re.compile(r"\baccess_ok\s*\(\s*VERIFY_(?:READ|WRITE)\s*,"),
+        "3-argument access_ok(VERIFY_*, addr, size) changed to 2-arg in Linux 5.0",
+    ),
+    (
+        "of_property_u32_5arg",
+        "of",
+        "header",
+        "vendorwrap/legacy_api.h",
+        re.compile(r"\bof_property_for_each_u32\s*\([^,;\n]+,[^,;\n]+,[^,;\n]+,[^,;\n]+,[^;\n]+\)"),
+        "5-argument of_property_for_each_u32() simplified to 3-arg in Linux 6.x",
+    ),
+    (
+        "platform_irq_resource",
+        "driver-core",
+        "header",
+        "vendorwrap/legacy_api.h",
+        re.compile(r"\bplatform_get_resource(?:_byname)?\s*\([^;\n]*\bIORESOURCE_IRQ\b"),
+        "platform_get_resource*(IORESOURCE_IRQ) returns NULL on DT nodes since Linux 5.18 (of_device_alloc)",
+    ),
+    (
+        "pm_runtime_kconfig",
+        "pm",
+        "header",
+        "vendorwrap/legacy_api.h",
+        re.compile(r"\bCONFIG_PM_RUNTIME\b"),
+        "CONFIG_PM_RUNTIME merged into CONFIG_PM in Linux 3.19; silent no-op leaves genpd off",
+    ),
+    (
+        "mm_shrinker",
+        "mm",
+        "header",
+        "vendorwrap/mm_compat.h",
+        re.compile(r"\b(?:un)?register_shrinker\s*\("),
+        "Embedded register_shrinker() removed in Linux 6.7 (bridged via shrinker_alloc trampoline)",
+    ),
+    (
+        "mm_vma_helpers",
+        "mm",
+        "header",
+        "vendorwrap/mm_compat.h",
+        re.compile(r"\b(?:zap_vma_ptes|vm_insert_pfn|shmem_file_setup)\s*\("),
+        "Legacy VMA/shmem APIs (vm_insert_pfn 4.20+, zap_vma_ptes & shmem_file_setup vma_flags_t 7.x)",
+    ),
+    (
+        "vma_flags_mutation",
+        "mm",
+        "manual",
+        "vendorwrap/mm_compat.h",
+        re.compile(r"->\s*vm_flags\s*(?:\|=|&=)"),
+        "vma->vm_flags became read-only in Linux 6.3; convert mutations to vm_flags_set()/vm_flags_clear()",
+    ),
+    (
+        "dma_buf_ns",
+        "dma-buf",
+        "manual",
+        None,
+        re.compile(r"\bdma_buf_(?:attach|map_attachment|export)\s*\("),
+        "DMA-BUF symbols require MODULE_IMPORT_NS(\"DMA_BUF\") on Linux 5.16+/6.13+",
+    ),
+    (
         "proc_create_fops",
         "procfs",
         "header",
@@ -458,6 +522,21 @@ def scan_vendor_tree(vendor_dir: Path, kdir: Optional[Path] = None) -> ScanRepor
                 )
             )
 
+        for m in re.finditer(
+            r"\b(\w+)\s*=\s*vmf_insert_pfn\s*\([^;]+;\s*if\s*\([^)]*(?:\b0\s*!=\s*\1|\b\1\s*!=\s*0)",
+            clean,
+        ):
+            lineno = 1 + clean[: m.start()].count("\n")
+            rep.traps.append(
+                RuntimeTrap(
+                    trap_id="vmf_insert_pfn_zero_check",
+                    severity="high",
+                    location=f"{rel}:{lineno}",
+                    detail="vmf_insert_pfn() returns VM_FAULT_NOPAGE (0x100) on success, so `0 != ret` fails every mmap() with -EFAULT",
+                    fix="Route through vw_vm_insert_pfn() from <vendorwrap/mm_compat.h> or check `ret != VM_FAULT_NOPAGE`",
+                )
+            )
+
         for rule_id, cat, mode, hdr, regex, summary in API_RULES:
             matches = list(regex.finditer(clean))
             if not matches:
@@ -502,6 +581,7 @@ def scan_vendor_tree(vendor_dir: Path, kdir: Optional[Path] = None) -> ScanRepor
     header_order = [
         "vendorwrap/legacy_api.h",
         "vendorwrap/dma_compat.h",
+        "vendorwrap/mm_compat.h",
         "vendorwrap/sdio_compat.h",
         "vendorwrap/usb_compat.h",
         "vendorwrap/net_compat.h",

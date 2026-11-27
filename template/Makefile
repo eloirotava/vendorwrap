@@ -11,7 +11,7 @@ VENDORWRAP ?= $(CURDIR)/vendorwrap
 
 all: modules
 
-$(BUILD)/.stamp: $(wildcard vendor/*/* vendor/* compat/* patches/*) Kbuild
+$(BUILD)/.stamp: $(wildcard vendor/*/* vendor/* compat/* patches/* $(VENDORWRAP)/include/vendorwrap/*.h) Kbuild
 	rm -rf $(BUILD)
 	cp -a vendor $(BUILD)
 	cp -a compat $(BUILD)/compat

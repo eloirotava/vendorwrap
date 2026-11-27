@@ -20,10 +20,13 @@
 
 #include <linux/version.h>
 #include <linux/device/class.h>
+#include <linux/err.h>
 #include <linux/fs.h>
 #include <linux/io.h>
 #include <linux/kernel.h>
 #include <linux/module.h>
+#include <linux/of.h>
+#include <linux/platform_device.h>
 #include <linux/proc_fs.h>
 #include <linux/sched.h>
 #include <linux/sched/clock.h>
@@ -31,10 +34,115 @@
 #include <linux/time64.h>
 #include <linux/timekeeping.h>
 #include <linux/timer.h>
+#include <linux/uaccess.h>
 #include <uapi/linux/sched/types.h>
 
 #ifndef MODULE_SUPPORTED_DEVICE
 #define MODULE_SUPPORTED_DEVICE(x)
+#endif
+
+#ifndef PTR_RET
+#define PTR_RET(p)		PTR_ERR_OR_ZERO(p)
+#endif
+
+#ifndef ktime_get_boot_ns
+#define ktime_get_boot_ns()	ktime_get_boottime_ns()
+#endif
+
+/* ---- CONFIG_PM_RUNTIME (merged into CONFIG_PM in Linux 3.19) ------ */
+#if defined(CONFIG_PM) && !defined(CONFIG_PM_RUNTIME)
+#define CONFIG_PM_RUNTIME	1
+#endif
+
+/*
+ * ---- DT IORESOURCE_IRQ lookup (Linux 5.18+ of_device_alloc) -------
+ * Commit a1a2b7125e10 stopped pre-populating IORESOURCE_IRQ entries in
+ * platform_device->resource[] for Device Tree nodes, causing legacy
+ * platform_get_resource*(pdev, IORESOURCE_IRQ, ...) calls to return NULL.
+ */
+#if !defined(VW_NO_PLATFORM_IRQ_COMPAT) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 18, 0)
+static inline struct resource *vw_irq_to_resource(int irq, const char *name)
+{
+	static struct resource pool[16];
+	static unsigned int idx;
+	struct resource *r;
+
+	if (irq <= 0)
+		return NULL;
+	r = &pool[(idx++) & 15];
+	memset(r, 0, sizeof(*r));
+	r->start = irq;
+	r->end   = irq;
+	r->flags = IORESOURCE_IRQ;
+	r->name  = name;
+	return r;
+}
+
+static inline struct resource *
+vw_platform_get_resource(struct platform_device *dev, unsigned int type,
+			 unsigned int num)
+{
+	struct resource *r = (platform_get_resource)(dev, type, num);
+
+	if (!r && type == IORESOURCE_IRQ)
+		r = vw_irq_to_resource(platform_get_irq_optional(dev, num),
+				       dev_name(&dev->dev));
+	return r;
+}
+
+static inline struct resource *
+vw_platform_get_resource_byname(struct platform_device *dev, unsigned int type,
+				const char *name)
+{
+	struct resource *r = (platform_get_resource_byname)(dev, type, name);
+
+	if (!r && type == IORESOURCE_IRQ && name)
+		r = vw_irq_to_resource(platform_get_irq_byname_optional(dev, name),
+				       name);
+	return r;
+}
+
+#define platform_get_resource(d, t, n) \
+	vw_platform_get_resource((d), (t), (n))
+#define platform_get_resource_byname(d, t, n) \
+	vw_platform_get_resource_byname((d), (t), (n))
+#endif
+
+/* ---- 3-arg access_ok(type, addr, size) -> 2-arg (Linux 5.0+) ------ */
+#if !defined(VW_NO_ACCESS_OK_COMPAT) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 0)
+#ifndef VERIFY_READ
+#define VERIFY_READ	0
+#define VERIFY_WRITE	1
+#endif
+static inline bool vw_access_ok(const void __user *addr, unsigned long size)
+{
+	return access_ok(addr, size);
+}
+#define __vw_access_ok_2(addr, size)		vw_access_ok((const void __user *)(uintptr_t)(addr), (size))
+#define __vw_access_ok_3(type, addr, size)	({ (void)(type); vw_access_ok((const void __user *)(uintptr_t)(addr), (size)); })
+#define __vw_access_ok_pick(_1, _2, _3, FN, ...)	FN
+#undef access_ok
+#define access_ok(...) \
+	__vw_access_ok_pick(__VA_ARGS__, __vw_access_ok_3, __vw_access_ok_2)(__VA_ARGS__)
+#endif
+
+/* ---- 5-arg of_property_for_each_u32 -> 3/5-arg compatible --------- */
+#if !defined(VW_NO_OF_U32_COMPAT) && defined(of_property_for_each_u32)
+#define __vw_of_u32_3(np, propname, u)						\
+	for (struct { const struct property *p; const __be32 *it; } __vw_it =	\
+		{ of_find_property((np), (propname), NULL),			\
+		  of_prop_next_u32(__vw_it.p, NULL, &(u)) };			\
+	     __vw_it.it;							\
+	     __vw_it.it = of_prop_next_u32(__vw_it.p, __vw_it.it, &(u)))
+#define __vw_of_u32_5(np, propname, prop, p, u)					\
+	for ((prop) = of_find_property((np), (propname), NULL),			\
+	     (p) = of_prop_next_u32((prop), NULL, &(u));			\
+	     (p);								\
+	     (p) = of_prop_next_u32((prop), (p), &(u)))
+#define __vw_of_u32_pick(_1, _2, _3, _4, _5, FN, ...)	FN
+#undef of_property_for_each_u32
+#define of_property_for_each_u32(...) \
+	__vw_of_u32_pick(__VA_ARGS__, __vw_of_u32_5, _bad4, __vw_of_u32_3)(__VA_ARGS__)
 #endif
 
 /* ---- strncpy (removed from kernel headers in 6.8+) ---------------- */

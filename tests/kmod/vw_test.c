@@ -25,6 +25,7 @@
 
 #include <vendorwrap/legacy_api.h>
 #include <vendorwrap/dma_compat.h>
+#include <vendorwrap/mm_compat.h>
 #include <vendorwrap/sdio_compat.h>
 #include <vendorwrap/usb_compat.h>
 #include <vendorwrap/net_compat.h>
@@ -105,11 +106,54 @@ static int __maybe_unused vw_test_mac80211(struct ieee80211_sta *sta)
 #endif
 
 /* ---- Legacy file_operations bridged to proc_ops -------------------- */
+struct vw_shrink_holder {
+	unsigned long items;
+	struct shrinker shrink;
+};
+
+static unsigned long vw_shrink_count(struct shrinker *s, struct shrink_control *sc)
+{
+	struct vw_shrink_holder *h = container_of(s, struct vw_shrink_holder, shrink);
+
+	(void)sc;
+	return h->items;
+}
+
+static unsigned long vw_shrink_scan(struct shrinker *s, struct shrink_control *sc)
+{
+	(void)s;
+	(void)sc;
+	return SHRINK_STOP;
+}
+
+static struct vw_shrink_holder vw_sh = {
+	.items = 0,
+	.shrink = {
+		.count_objects = vw_shrink_count,
+		.scan_objects  = vw_shrink_scan,
+		.seeks         = DEFAULT_SEEKS,
+	},
+};
+
+static int __maybe_unused vw_test_mm(struct vm_area_struct *vma,
+				     struct platform_device *pdev)
+{
+	struct file *shm = shmem_file_setup("vw_shm", PAGE_SIZE, VM_NORESERVE);
+
+	if (!IS_ERR(shm))
+		fput(shm);
+	(void)platform_get_resource_byname(pdev, IORESOURCE_IRQ, "gp");
+	zap_vma_ptes(vma, vma->vm_start, PAGE_SIZE);
+	return vm_insert_pfn(vma, vma->vm_start, 0);
+}
+
 static ssize_t vw_proc_read(struct file *file, char __user *ubuf,
 			    size_t count, loff_t *ppos)
 {
 	static const char msg[] = "vendorwrap ok\n";
 
+	if (!access_ok(VERIFY_WRITE, ubuf, count))
+		return -EFAULT;
 	(void)PDE_DATA(file_inode(file));
 	return simple_read_from_buffer(ubuf, count, ppos, msg, sizeof(msg) - 1);
 }
@@ -183,8 +227,17 @@ static int __init vw_test_init(void)
 		return -ENOMEM;
 	}
 
+	ret = register_shrinker(&vw_sh.shrink);
+	if (ret) {
+		remove_proc_entry("vw_test", NULL);
+		unregister_early_suspend(&vw_es);
+		wake_lock_destroy(&vw_wl);
+		return ret;
+	}
+
 	ret = sdio_register_driver(&vw_test_driver);
 	if (ret) {
+		unregister_shrinker(&vw_sh.shrink);
 		remove_proc_entry("vw_test", NULL);
 		unregister_early_suspend(&vw_es);
 		wake_lock_destroy(&vw_wl);
@@ -196,6 +249,7 @@ static int __init vw_test_init(void)
 static void __exit vw_test_exit(void)
 {
 	sdio_unregister_driver(&vw_test_driver);
+	unregister_shrinker(&vw_sh.shrink);
 	remove_proc_entry("vw_test", NULL);
 	unregister_early_suspend(&vw_es);
 	wake_lock_destroy(&vw_wl);

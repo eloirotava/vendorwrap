@@ -16,7 +16,7 @@ verifiable wrapper around it.
 
 | Path | Purpose |
 |---|---|
-| `include/vendorwrap/` | Modular kernel C headers (`legacy_api.h`, `dma_compat.h`, `sdio_compat.h`, `usb_compat.h`, `net_compat.h`, `mac80211_compat.h`, `proc_compat.h`, `android_bsp.h`) |
+| `include/vendorwrap/` | Modular kernel C headers (`legacy_api.h`, `dma_compat.h`, `mm_compat.h`, `sdio_compat.h`, `usb_compat.h`, `net_compat.h`, `mac80211_compat.h`, `proc_compat.h`, `android_bsp.h`) |
 | `vendorwrap/` & `tools/vw` | Python CLI (`vw scan`, `vw init`, `vw stage`, `vw mkpatch`, `vw verify`) with pure-Python ELF `.o`/`.a` ABI inspection |
 | `template/` | Reference `Makefile`, `Kbuild`, and `compat.h` |
 | `docs/guide.md` | Step-by-step wrapping methodology and platform traps |
@@ -29,10 +29,25 @@ verifiable wrapper around it.
 1. **Compiler-invisible platform traps:**
    - **DMA from stack / `vmalloc` buffers (`CONFIG_VMAP_STACK`):** Vendor register helpers passing `u8 data[4]` on the stack to `sdio_memcpy_*()`, `usb_control_msg()`, or `usb_bulk_msg()` crash or fail on modern `arm64`/`x86_64` kernels. `sdio_compat.h` and `usb_compat.h` bounce non-DMA-safe buffers through `kmalloc`; `dma_compat.h` maps single-page `vmalloc` buffers in `dma_map_single()`.
    - **SDIO interrupt starvation (`MMC_CAP2_SDIO_IRQ_NOTHREAD`):** Calling `mmc_signal_sdio_irq()` disables the host IRQ and relies on `ksdioirqd`; hosts with hardware SDIO IRQs and no thread (e.g., `dw_mmc`) never re-enable it. `sdio_compat.h` dispatches `sdio_signal_irq()` on those hosts.
+   - **Device Tree IRQ lookup & runtime PM silences (Linux 5.18+ / 3.19+):** `of_device_alloc()` no longer populates `IORESOURCE_IRQ` into `pdev->resource[]`, causing legacy `platform_get_resource*(pdev, IORESOURCE_IRQ, ...)` calls to return `NULL`; meanwhile `#ifdef CONFIG_PM_RUNTIME` silently compiles out `pm_runtime_get_sync()` and leaves SoC power domains off. `legacy_api.h` restores both automatically, while `mm_compat.h` and `vw scan` catch broken `0 != vmf_insert_pfn(...)` checks (`VM_FAULT_NOPAGE`).
 2. **Legacy 3.x–5.x kernel API removals:**
-   - `timespec` / `getnstimeofday` → `timespec64`, `del_timer*` → `timer_delete*`, `get_fs`/`set_fs` and legacy 4-arg `kernel_read` / `vfs_read`, `proc_create` with `struct file_operations` → `struct proc_ops` trampolines, removed `pci_*` DMA wrappers, 2-arg `class_create`, 4-arg `netif_napi_add`, pre-MLO `mac80211` definitions, and Android `<linux/wakelock.h>` / `<linux/earlysuspend.h>` mapped onto `wakeup_source`.
+   - `timespec` / `getnstimeofday` → `timespec64`, `del_timer*` → `timer_delete*`, `get_fs`/`set_fs` and legacy 4-arg `kernel_read` / `vfs_read`, 3-arg `access_ok`, 5-arg `of_property_for_each_u32`, `register_shrinker` → `shrinker_alloc` trampolines, `zap_vma_ptes` / `shmem_file_setup` (`vma_flags_t`), `proc_create` with `struct file_operations` → `struct proc_ops` trampolines, removed `pci_*` DMA wrappers, 2-arg `class_create`, 4-arg `netif_napi_add`, pre-MLO `mac80211` definitions, and Android `<linux/wakelock.h>` / `<linux/earlysuspend.h>` mapped onto `wakeup_source`.
 3. **Static source & binary `.o` auditing (`vw scan`):**
    - Scans vendor `.c`/`.h`/`.mak` files for legacy APIs and stack-DMA hazards, inspects precompiled `.o`/`.a` ELF blobs in pure Python against `Module.symvers`, scaffolds wrappers with `WARN_ONCE` blob stubs (`vw init`), manages clean mechanical patch series (`vw stage` / `vw mkpatch`), and verifies via SHA-256 manifests that `vendor/` remains untouched (`vw verify`).
+
+## Validation Status
+
+| Component | Status |
+|---|---|
+| `sdio_compat.h` (stack DMA bounce, IRQ signalling) | validated on hardware with two wrapped Wi-Fi drivers (S905X arm64, RK3229 arm) |
+| PAN / user-pointer trap | found and fixed in the Mali-400 wrapper on hardware (RK3229, Linux 7.2.8) |
+| `dma_compat.h`, `legacy_api.h`, `usb_compat.h`, `net_compat.h`, `proc_compat.h`, `mac80211_compat.h`, `android_bsp.h` | build- and load-tested in CI (`tests/kmod/vw_test.c`); not yet exercised by a wrapped driver on hardware |
+| `vw` CLI (scan, init, stage, mkpatch, verify) | unit- and integration-tested (`tests/test_vendorwrap.py`) |
+
+Note: `get_fs()`/`set_fs()` are compiled as no-ops, and legacy
+`vfs_read`/`vfs_write` are mapped to `kernel_read`/`kernel_write`. Code that
+uses `set_fs(KERNEL_DS)` to pass kernel buffers to other `__user` APIs must
+be reviewed by hand.
 
 ## Measured Results
 

@@ -116,6 +116,19 @@ mainline host, these assumptions broke in our examples; the fixes are in
    and no thread (`MMC_CAP2_SDIO_IRQ_NOTHREAD`, e.g. `dw_mmc`) never do,
    and throughput collapses to well under 1 Mbit/s. `sdio_compat.h` calls
    `sdio_signal_irq()` on those hosts.
+4. **Device Tree IRQ resources & `CONFIG_PM_RUNTIME` on SoC power domains.**
+   Since Linux 5.18 (`of_device_alloc`), Device Tree `platform_device`s no
+   longer pre-populate `IORESOURCE_IRQ` into `pdev->resource[]`, so legacy
+   `platform_get_resource*(pdev, IORESOURCE_IRQ, ...)` calls silently return
+   `NULL`. Meanwhile `CONFIG_PM_RUNTIME` was folded into `CONFIG_PM` in
+   Linux 3.19, compiling out `#ifdef CONFIG_PM_RUNTIME` guards and leaving
+   SoC generic power domains (`genpd`) off when MMIO begins (causing instant
+   AXI bus lockups). `legacy_api.h` restores both automatically.
+5. **`vmf_insert_pfn()` return-code inversion (`VM_FAULT_NOPAGE`).**
+   `vm_insert_pfn()` returned `0` on success, whereas `vmf_insert_pfn()`
+   (4.20+) returns `VM_FAULT_NOPAGE` (`0x100`). Naive ports that keep
+   `if (0 != ret)` fail every `mmap()` with `-EFAULT` despite compiling
+   cleanly. `mm_compat.h` and `vw scan` catch and bridge this automatically.
 
 The symptom of all three is the same: the driver works, slowly or
 briefly, with an idle CPU. When you see that, look for a wait, not for a

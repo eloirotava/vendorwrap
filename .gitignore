@@ -13,3 +13,5 @@ dist/
 modules.order
 Module.symvers
 .cache.mk
+__pycache__/
+*.pyc

@@ -218,8 +218,8 @@ def make_patch(wrapper_dir: Path, name: str) -> Path:
     diff_chunks: List[str] = []
     for rel in all_rels:
         sp, wp = stage / rel, work / rel
-        s_lines = sp.read_text(encoding="utf-8", errors="replace").splitlines(True) if sp.is_file() else []
-        w_lines = wp.read_text(encoding="utf-8", errors="replace").splitlines(True) if wp.is_file() else []
+        s_lines = sp.read_text(encoding="utf-8", errors="replace", newline="").splitlines(True) if sp.is_file() else []
+        w_lines = wp.read_text(encoding="utf-8", errors="replace", newline="").splitlines(True) if wp.is_file() else []
         if s_lines == w_lines:
             continue
         from_file = f"a/{rel}" if sp.is_file() else "/dev/null"
@@ -245,7 +245,7 @@ def make_patch(wrapper_dir: Path, name: str) -> Path:
     if not re.match(r"^\d{4}-", slug):
         slug = f"{next_num:04d}-{slug}"
     patch_path = patches_dir / f"{slug}.patch"
-    patch_path.write_text("".join(diff_chunks), encoding="utf-8")
+    patch_path.write_text("".join(diff_chunks), encoding="utf-8", newline="")
 
     shutil.rmtree(stage)
     shutil.copytree(work, stage)

@@ -106,6 +106,10 @@ class VendorwrapTests(unittest.TestCase):
                 "int usb_poke(struct usb_device *u)\n"
                 "{\n"
                 "    u32 val = 0x12;\n"
+                "    int r = vmf_insert_pfn(vma, 0, 0);\n"
+                "    if (0 != r) return -1;\n"
+                "    register_shrinker(&my_shrinker);\n"
+                "    vma->vm_flags |= VM_IO;\n"
                 "    return usb_control_msg(u, 0, 1, 0x40, 0, 0, &val, 4, 100);\n"
                 "}\n",
                 encoding="utf-8",
@@ -115,12 +119,14 @@ class VendorwrapTests(unittest.TestCase):
             self.assertEqual(rep.c_files, 1)
             self.assertTrue(rep.needs_android_incdir)
             self.assertIn("vendorwrap/legacy_api.h", rep.recommended_headers)
+            self.assertIn("vendorwrap/mm_compat.h", rep.recommended_headers)
             self.assertIn("vendorwrap/sdio_compat.h", rep.recommended_headers)
             self.assertIn("vendorwrap/usb_compat.h", rep.recommended_headers)
             self.assertIn("vendorwrap/android_bsp.h", rep.recommended_headers)
 
             trap_ids = {t.trap_id for t in rep.traps}
             self.assertIn("stack_dma", trap_ids)
+            self.assertIn("vmf_insert_pfn_zero_check", trap_ids)
             self.assertIn("sdio_irq_nothread", trap_ids)
             self.assertIn("sdio_poll_wait", trap_ids)
             self.assertIn("vendor_werror", trap_ids)
