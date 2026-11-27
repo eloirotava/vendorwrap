@@ -101,8 +101,8 @@ static inline struct file *vw_shmem_file_setup_ul(const char *name, loff_t size,
 	)((name), (sz), (fl))
 #endif /* EMPTY_VMA_FLAGS */
 
-/* ---- zap_vma_ptes() -> zap_special_vma_range() (Linux 7.x) -------- */
-#if !defined(VW_NO_ZAP_VMA_COMPAT) && LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+/* ---- zap_vma_ptes() -> zap_special_vma_range() (Linux 7.1+) ------- */
+#if !defined(VW_NO_ZAP_VMA_COMPAT) && LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0)
 static inline int vw_zap_vma_ptes(struct vm_area_struct *vma,
 				  unsigned long address, unsigned long size)
 {
