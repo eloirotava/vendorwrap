@@ -8,8 +8,9 @@ modules:
 	mkdir -p $(BUILD)
 	cp vw_test.c Kbuild $(BUILD)/
 	$(MAKE) -C $(KDIR) M=$(BUILD) modules
+	cp -f $(BUILD)/vw_test.ko $(CURDIR)/vw_test.ko
 
 clean:
-	rm -rf $(BUILD)
+	rm -rf $(BUILD) vw_test.ko
 
 .PHONY: all modules clean

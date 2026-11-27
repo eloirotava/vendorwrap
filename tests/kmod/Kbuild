@@ -1,0 +1,4 @@
+INC := $(abspath $(src)/../../../include)
+
+obj-m := vw_test.o
+ccflags-y := -Wall -Werror -I$(INC) -I$(INC)/vendorwrap/android
