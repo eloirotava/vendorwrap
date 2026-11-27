@@ -10,7 +10,10 @@ including binary-only `.o` modules such as flash translation layers (FTLs).
 auditing/scaffolding CLI (`vw`) for *unmodified driver reuse through a
 compatibility layer*: `vendor/` is compiled byte-for-byte as released, and
 everything that depends on the new kernel or host platform lives in a thin,
-verifiable wrapper around it.
+verifiable wrapper around it. `vendorwrap` distills and generalizes the
+compatibility shims and workflow developed across four prior hardware driver
+projects (`amlnf`, `ssv6051-wrapper`, `ssv6x5x-wrapper`, and
+`mali-utgard-wrapper`; see [`examples/`](examples/README.md)).
 
 ## Contents
 
@@ -40,8 +43,9 @@ verifiable wrapper around it.
 | Component | Status |
 |---|---|
 | `sdio_compat.h` (stack DMA bounce, IRQ signalling) | validated on hardware with two wrapped Wi-Fi drivers (S905X arm64, RK3229 arm) |
-| PAN / user-pointer trap | found and fixed in the Mali-400 wrapper on hardware (RK3229, Linux 7.2.8) |
-| `dma_compat.h`, `legacy_api.h`, `usb_compat.h`, `net_compat.h`, `proc_compat.h`, `mac80211_compat.h`, `android_bsp.h` | build- and load-tested in CI (`tests/kmod/vw_test.c`); not yet exercised by a wrapped driver on hardware |
+| `mm_compat.h` (`register_shrinker`, `vmf_insert_pfn` `VM_FAULT_NOPAGE`, `zap_vma_ptes`) & DT/PM/timer/user-access shims in `legacy_api.h` | validated on hardware with the wrapped ARM Mali Utgard GPU driver on RK3229 (`arm`, Linux 7.2.8) and S905X (`arm64`, Linux 6.18.38) |
+| PAN / user-pointer & multi-string DT `compatible` traps | found and fixed in the Mali-400/450 wrapper on hardware (RK3229 & S905X) |
+| `dma_compat.h`, `usb_compat.h`, `net_compat.h`, `proc_compat.h`, `mac80211_compat.h`, `android_bsp.h` | build- and load-tested in CI (`tests/kmod/vw_test.c`); not yet exercised by a wrapped driver on hardware |
 | `vw` CLI (scan, init, stage, mkpatch, verify) | unit- and integration-tested (`tests/test_vendorwrap.py`) |
 
 Note: `get_fs()`/`set_fs()` are compiled as no-ops, and legacy
@@ -58,6 +62,14 @@ Two iComm SDIO Wi-Fi vendor drivers wrapped with `vendorwrap` vs. a clean-room `
 | SSV6051, S905X, Linux 6.18, 2.4 GHz | 12.4 / 8.5 | **23.9 / 28.4** |
 | SSV6256, RK3229, Linux 7.2, 2.4 GHz | 8.6 / 8.8 | **18.5 / 32.0** |
 | SSV6256, RK3229, Linux 7.2, 5 GHz HT40 | 5.9 / 7.3 | **48.9 / 61.9** |
+
+Unmodified ARM Mali Utgard (`r7p0`) GPU kernel driver wrapped with `vendorwrap` + `libmali` vs. mainline `lima` + Mesa 25.0, off-screen 640x360 fragment fractal with per-frame readback at identical GPU clocks (FPS):
+
+| GPU, board, kernel, clock | Mainline `lima` (Mesa 25.0) | Vendor driver, wrapped (`libmali`) |
+|---|---|---|
+| Mali-400 MP2, RK3229 (`arm`), Linux 7.2.8, 300 MHz | 4.2 | **8.8** |
+| Mali-450 MP3, S905X (`arm64`), Linux 6.18.38, 125 MHz | 3.5 | **7.4** |
+| Mali-450 MP3, S905X (`arm64`), Linux 6.18.38, 400 MHz | 8.4 | **17.1** |
 
 ## Installation & Quick Start
 

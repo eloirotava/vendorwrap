@@ -1,6 +1,6 @@
 # Wrapping an abandoned vendor driver
 
-This guide is the method behind the two wrappers in `examples/`. It took
+This guide is the method behind the three wrappers in `examples/`. It took
 months to learn; with it, each of those wrappers took a few hours.
 
 The goal: build the vendor's driver **unmodified** against a current
@@ -136,11 +136,19 @@ mainline host, these assumptions broke in our examples; the fixes are in
    arm64) fault on that access (`page domain fault` on the first ioctl
    that reaches it). Grep for `uargs->`-style dereferences of `__user`
    pointers and read the field from the copied structure instead; in the
-   Mali-400 wrapper this is a one-line patch.
+   Mali-400/450 wrapper this is a one-line patch.
+7. **Multi-string Device Tree `compatible` & synchronous clock muxes.**
+   Vendor DT code that calls `of_property_read_string(np, "compatible", ...)`
+   inspects only the first compatible string (e.g. `"amlogic,meson-gxl-mali"`)
+   and misses `"arm,mali-450"`, misconfiguring internal IP blocks and triggering
+   ARM64 `Asynchronous SError`; shim it with `of_device_is_compatible()`.
+   Likewise, on SoCs with synchronous glitch-free clock muxes (`CLK_SET_RATE_GATE`,
+   e.g. Amlogic Meson GX `CLKID_MALI`), always call `clk_prepare_enable()`
+   *before* `clk_set_rate()` so the mux never switches with gated inputs.
 
 The symptom of traps 1 to 3 is the same: the driver works, slowly or
 briefly, with an idle CPU. When you see that, look for a wait, not for a
-slow code path. Traps 4 to 6 crash or fail at the first use instead.
+slow code path. Traps 4 to 7 crash or fail at the first use instead.
 
 ## 7. What you inherit
 

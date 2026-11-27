@@ -4,6 +4,7 @@ title: "vendorwrap: running abandoned vendor Linux drivers, unmodified, on curre
 authors:
   - family-names: Rotava
     given-names: Eloi
+    orcid: "https://orcid.org/0000-0001-5269-9835"
     affiliation: "Universidade Federal de São Paulo (UNIFESP)"
 license: GPL-2.0-only
 repository-code: "https://github.com/eloirotava/vendorwrap"
@@ -12,5 +13,6 @@ keywords:
   - device drivers
   - driver reuse
   - compatibility layer
+  - embedded systems
   - SDIO
-  - Wi-Fi
+  - GPU

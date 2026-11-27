@@ -12,7 +12,7 @@ requires-python = ">=3.9"
 authors = [
   { name = "Eloi Rotava" }
 ]
-keywords = ["linux-kernel", "device-drivers", "compatibility-layer", "embedded", "sdio", "wifi", "nand"]
+keywords = ["linux-kernel", "device-drivers", "compatibility-layer", "embedded", "sdio", "wifi", "gpu", "nand"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
@@ -23,6 +23,12 @@ classifiers = [
   "Programming Language :: Python :: 3",
   "Topic :: System :: Operating System Kernels :: Linux",
 ]
+
+[project.urls]
+Homepage = "https://github.com/eloirotava/vendorwrap"
+Repository = "https://github.com/eloirotava/vendorwrap"
+Issues = "https://github.com/eloirotava/vendorwrap/issues"
+Documentation = "https://github.com/eloirotava/vendorwrap/blob/main/docs/guide.md"
 
 [project.scripts]
 vw = "vendorwrap.cli:main"

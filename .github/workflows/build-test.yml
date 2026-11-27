@@ -35,6 +35,8 @@ jobs:
         run: |
           sudo modprobe mmc_core || true
           sudo modprobe usbcore || true
+          sudo modprobe cfg80211 || true
+          sudo modprobe mac80211 || true
           sudo insmod tests/kmod/vw_test.ko
           test "$(cat /proc/vw_test)" = "vendorwrap ok"
           sudo rmmod vw_test
