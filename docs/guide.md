@@ -117,8 +117,8 @@ mainline host, these assumptions broke in our examples; the fixes are in
    and throughput collapses to well under 1 Mbit/s. `sdio_compat.h` calls
    `sdio_signal_irq()` on those hosts.
 4. **Device Tree IRQ resources & `CONFIG_PM_RUNTIME` on SoC power domains.**
-   Since Linux 5.18 (`of_device_alloc`), Device Tree `platform_device`s no
-   longer pre-populate `IORESOURCE_IRQ` into `pdev->resource[]`, so legacy
+   In current kernels (verified on 6.18), `of_device_alloc()` no longer
+   lets Device Tree `platform_device`s pre-populate `IORESOURCE_IRQ` into `pdev->resource[]`, so legacy
    `platform_get_resource*(pdev, IORESOURCE_IRQ, ...)` calls silently return
    `NULL`. Meanwhile `CONFIG_PM_RUNTIME` was folded into `CONFIG_PM` in
    Linux 3.19, compiling out `#ifdef CONFIG_PM_RUNTIME` guards and leaving
