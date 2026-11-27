@@ -15,10 +15,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build JOSS PDF via Inara
-        uses: openjournals/inara-action@v1
-        with:
-          args: -o pdf paper/paper.md
+      - name: Build JOSS PDF via official OpenJournals Inara container
+        run: |
+          docker run --rm \
+            -v "$PWD":/data \
+            -u "$(id -u):$(id -g)" \
+            -e JOURNAL=joss \
+            openjournals/inara:latest \
+            -o pdf \
+            paper/paper.md
+          test -s paper/paper.pdf
       - name: Upload compiled PDF
         uses: actions/upload-artifact@v4
         with:
