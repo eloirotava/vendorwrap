@@ -129,10 +129,18 @@ mainline host, these assumptions broke in our examples; the fixes are in
    (4.20+) returns `VM_FAULT_NOPAGE` (`0x100`). Naive ports that keep
    `if (0 != ret)` fail every `mmap()` with `-EFAULT` despite compiling
    cleanly. `mm_compat.h` and `vw scan` catch and bridge this automatically.
+6. **Reading user memory directly (ARM PAN).** Old drivers sometimes copy
+   an ioctl argument with `copy_from_user()` and then read one more field
+   through the original `__user` pointer. Kernels with privileged-access-
+   never protection (`CONFIG_CPU_SW_DOMAIN_PAN` on 32-bit ARM, PAN on
+   arm64) fault on that access (`page domain fault` on the first ioctl
+   that reaches it). Grep for `uargs->`-style dereferences of `__user`
+   pointers and read the field from the copied structure instead; in the
+   Mali-400 wrapper this is a one-line patch.
 
-The symptom of all three is the same: the driver works, slowly or
+The symptom of traps 1 to 3 is the same: the driver works, slowly or
 briefly, with an idle CPU. When you see that, look for a wait, not for a
-slow code path.
+slow code path. Traps 4 to 6 crash or fail at the first use instead.
 
 ## 7. What you inherit
 
